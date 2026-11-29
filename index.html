@@ -427,7 +427,7 @@ button.p{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight
 #msg{min-height:20px;font-size:13px;color:var(--mut);margin-top:8px;text-align:center}#pv{display:none;position:fixed;inset:0;z-index:50;background:var(--bg);flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}.bar{display:flex;gap:8px;padding:10px 12px;border-bottom:1px solid var(--bd);background:var(--card)}#msg2{font-size:13px;color:var(--mut);text-align:center;padding:4px 12px;min-height:6px}#pages{flex:1;overflow:auto;padding:4px 12px 20px}#pages canvas{display:block;width:100%;max-width:720px;height:auto;margin:0 auto 12px;box-shadow:0 1px 8px rgba(0,0,0,.3);background:#fff}
 #lp{max-height:60px;max-width:120px;border:1px solid var(--bd);border-radius:6px}
 </style></head><body><div id="lk"><div class="card" style="width:min(92vw,340px);margin:0"><h2 id="lkt">Mot de passe</h2><p class="sub" id="lks"></p><input id="lkp" type="password" autocomplete="current-password" placeholder="Mot de passe"><button class="p" id="lkb" type="button" style="margin-top:12px">Entrer</button><div id="lke" class="sub" style="color:#c0392b;margin:8px 0 0"></div></div></div><main>
-<h1>Facturation <span style="font-size:13px;font-weight:400;color:var(--mut)">version 1.2</span></h1>
+<h1>Facturation <span style="font-size:13px;font-weight:400;color:var(--mut)">version 1.3</span></h1>
 <p class="sub">Remplis, vérifie, puis télécharge le PDF. Ton logo et les infos du garage sont gardés sur cet appareil.</p><div class="row" style="margin-bottom:12px"><button id="lkl" type="button">🔒 Verrouiller</button></div>
 
 <details><summary>Mon garage et mon logo</summary>
@@ -488,16 +488,17 @@ const now=new Date();$("date").value=iso(now);$("due").value=iso(new Date(now.ge
 $("ref").placeholder="Ex. : "+S.get("ref","F-060023");
 const nextRef=r=>r.replace(/(\d+)(?!.*\d)/,m=>String(+m+1).padStart(m.length,"0"));
 
+const fp=v=>{let d=String(v).replace(/\D/g,"").replace(/^0+/,"");if(!d)return"";d=d.padStart(3,"0");return d.slice(0,-2)+","+d.slice(-2)};
 function addLine(d="",q=1,p=""){const el=document.createElement("div");el.className="ln";
- el.innerHTML='<input class="d" placeholder="Ex. : Rotules de direction"><input class="q" type="number" min="0" step="any"><input class="p" type="number" min="0" step="any" placeholder="0,00"><button type="button" aria-label="Supprimer">✕</button>';
- el.querySelector(".d").value=d;el.querySelector(".q").value=q;el.querySelector(".p").value=p;
+ el.innerHTML='<input class="d" placeholder="Ex. : Rotules de direction"><input class="q" type="number" min="0" step="any"><input class="p" type="text" inputmode="numeric" placeholder="0,00"><button type="button" aria-label="Supprimer">✕</button>';
+ el.querySelector(".d").value=d;el.querySelector(".q").value=q;el.querySelector(".p").value=p===""?"":fp(Math.round(p*100));el.querySelector(".p").oninput=e=>{e.target.value=fp(e.target.value)};
  el.oninput=refresh;el.querySelector("button").onclick=()=>{el.remove();refresh()};$("lines").appendChild(el)}
 $("add").onclick=()=>addLine();$("tva").oninput=()=>refresh();
 // --- calculs
 const r2=x=>Math.round((x+1e-9)*100)/100;
 const eur=n=>new Intl.NumberFormat("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2}).format(n).replace(/[\u202f\u00a0]/g," ")+" €";
 function calc(){const rate=(+$("tva").value||0)/100,ttcM=true;
- const rows=[...document.querySelectorAll(".ln:not(.hd)")].map(el=>({d:el.querySelector(".d").value.trim(),q:+el.querySelector(".q").value||0,p:+el.querySelector(".p").value||0})).filter(x=>x.d||x.p);
+ const rows=[...document.querySelectorAll(".ln:not(.hd)")].map(el=>({d:el.querySelector(".d").value.trim(),q:+el.querySelector(".q").value||0,p:parseFloat(el.querySelector(".p").value.replace(",","."))||0})).filter(x=>x.d||x.p);
  rows.forEach(x=>{if(ttcM){x.ttc=r2(x.q*r2(x.p*(1+rate)));x.ht=r2(x.ttc/(1+rate));x.tva=r2(x.ttc-x.ht);x.pu=x.p}else{x.ht=r2(x.q*x.p);x.tva=r2(x.ht*rate);x.ttc=r2(x.ht+x.tva);x.pu=x.p}});
  const sum=k=>r2(rows.reduce((a,x)=>a+x[k],0));let T={};
  if(ttcM){T.ttc=sum("ttc");T.ht=r2(T.ttc/(1+rate));T.tva=r2(T.ttc-T.ht)}else{T.ht=sum("ht");T.tva=sum("tva");T.ttc=r2(T.ht+T.tva)}
@@ -543,7 +544,7 @@ function buildPDF(pv){
  const head=y=>{tx("Description",X.d,y,{b:1,s:8.5});tx("Prix Unit. HT",X.pu,y,{b:1,s:8.5,a:"right"});tx("Quantité",X.q,y,{b:1,s:8.5,a:"center"});tx("Total HT",X.th,y,{b:1,s:8.5,a:"right"});tx("TVA",X.tv,y,{b:1,s:8.5,a:"center"});tx("Total TTC",X.tt,y,{b:1,s:8.5,a:"right"});hl(22,577,y+6,DK,.6)};
  head(287);let y=305;const pct=(rate*100).toString().replace(".",",")+" %";
  for(const x of rows){if(y+10.5>LIM){doc.addPage();head(50);y=68}
-  tx(fitText(doc,x.d,250,9.5),X.d,y+3,{s:doc.getFontSize()});tx(eur(x.pu),X.pu,y+3,{a:"right"});tx(x.q,X.q,y+3,{a:"center"});tx(eur(x.ht),X.th,y+3,{a:"right"});
+  doc.setFont("helvetica","bold");tx(fitText(doc,x.d,250,9.5),X.d,y+3,{b:1,s:doc.getFontSize()});tx(eur(x.pu),X.pu,y+3,{a:"right"});tx(x.q,X.q,y+3,{a:"center"});tx(eur(x.ht),X.th,y+3,{a:"right"});
   tx(pct,X.tv,y+1,{s:8.5,c:GR,a:"center"});tx(eur(x.tva),X.tv,y+8,{s:5.5,c:GR,a:"center"});tx(eur(x.ttc),X.tt,y+3,{a:"right"});hl(22,577,y+10.5,LN,.4);y+=21}
  let t=y+9;if(t+102>655){doc.addPage();t=60}
  const tr=(l,v,y,o={})=>{tx(l,338,y,o);tx(v,577,y,Object.assign({},o,{a:"right"}));hl(338,577,y+5,LN,.4)};
